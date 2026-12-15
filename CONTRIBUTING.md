@@ -13,7 +13,11 @@ linear (squash or rebase merges), and force pushes are blocked.
    tests/run.sh
    ```
    Add or update a scenario in `tests/lull_test.py` when behaviour changes.
-4. Open a pull request (`gh pr create --fill`) and squash-merge it once it is green.
+4. Open a pull request (`gh pr create --fill`). CI runs the test kit on the tested
+   Pi version (required) and on the latest Pi (early warning only).
+5. Pull requests need the maintainer's approval (`.github/CODEOWNERS`). GitHub does
+   not let authors approve their own pull requests, so the maintainer merges their
+   own with `gh pr merge --squash --admin` once CI is green.
 
 ## Releases
 
@@ -34,5 +38,5 @@ linear (squash or rebase merges), and force pushes are blocked.
 ## After a Pi upgrade
 
 Pi has no public API for this view, so new Pi releases can break it. Run
-`tests/run.sh` on the new Pi. If something fails, fix it in a pull request, record
+`tests/run.sh` on the new Pi; the weekly CI run on the latest Pi also flags breakage. If something fails, fix it in a pull request, record
 the newly tested Pi version in the README and the changelog, and release.

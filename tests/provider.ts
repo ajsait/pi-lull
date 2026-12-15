@@ -25,7 +25,8 @@ const SCRIPT: Block[][] = [
     { type: "toolCall", name: "read", arguments: { path: "notes.txt" } },
     { type: "toolCall", name: "bash", arguments: { command: "sleep 4; echo RAW_SLEEP_DONE" } },
     { type: "toolCall", name: "bash", arguments: { command: "echo RAW_FAIL_STDOUT; echo FAIL_REASON_VISIBLE >&2; exit 3" } },
-    { type: "toolCall", name: "edit", arguments: { path: "notes.txt", edits: [{ oldText: "SECRET_FILE_CONTENT", newText: "EDITED_CONTENT" }] } },
+    // Edits its own file: a parallel read of the same file would race (#2).
+    { type: "toolCall", name: "edit", arguments: { path: "draft.txt", edits: [{ oldText: "SECRET_FILE_CONTENT", newText: "EDITED_CONTENT" }] } },
     { type: "toolCall", name: "slow_custom", arguments: { seconds: 3, payload: "RAW_CUSTOM_ARG" } },
   ],
   [
