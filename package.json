@@ -1,0 +1,23 @@
+{
+  "name": "pi-lull",
+  "version": "0.1.0",
+  "description": "A calm, presentation-only view for the Pi coding agent: compact tool status lines, folded runs, readable failures, hidden thinking.",
+  "keywords": ["pi-package", "pi", "pi-extension", "coding-agent", "tui"],
+  "license": "MIT",
+  "author": "Alvi Sait",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ajsait/pi-lull.git"
+  },
+  "homepage": "https://github.com/ajsait/pi-lull#readme",
+  "bugs": "https://github.com/ajsait/pi-lull/issues",
+  "files": ["index.ts", "lib", "README.md", "CHANGELOG.md", "LICENSE"],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "pi": {
+    "extensions": ["./index.ts"]
+  }
+}
