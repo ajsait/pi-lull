@@ -56,6 +56,7 @@ class Pi:
                    LULL_MARKERS=f"{self.root}/markers.txt", LULL_PERF=f"{self.root}/perf.json", LULL_SCRIPT=script)
         for key in ("PI_CODING_AGENT", "PI_SESSION_FILE", "PI_SESSION_ID"):
             env.pop(key, None)
+        self.closed = False
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(self.project)
@@ -72,6 +73,11 @@ class Pi:
 
     # -- terminal plumbing --
     def pump(self, seconds):
+        if self.closed:
+            raise Failure("terminal already closed")
+        self._drain(seconds)
+
+    def _drain(self, seconds):
         end = time.time() + seconds
         while time.time() < end:
             ready, _, _ = select.select([self.fd], [], [], 0.05)
@@ -126,7 +132,14 @@ class Pi:
         return self.text()
 
     def close(self):
-        """Stop Pi: SIGTERM, then SIGKILL if it has not exited within 3 seconds."""
+        """Stop Pi: SIGTERM, then SIGKILL if it has not exited within 3 seconds.
+
+        Runs once. Scenarios run in parallel, so a second close could signal a
+        reused process id or close a reused descriptor of another scenario.
+        """
+        if self.closed:
+            return
+        self.closed = True
         for sig in (signal.SIGTERM, signal.SIGKILL):
             try:
                 os.kill(self.pid, sig)
@@ -134,7 +147,7 @@ class Pi:
                 break
             end = time.time() + 3
             while time.time() < end:
-                self.pump(0.1)  # keep draining output so Pi is never blocked writing
+                self._drain(0.1)  # keep draining output so Pi is never blocked writing
                 try:
                     if os.waitpid(self.pid, os.WNOHANG)[0]:
                         break
