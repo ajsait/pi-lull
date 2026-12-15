@@ -1,0 +1,38 @@
+# Contributing
+
+## Changes
+
+`main` is protected: every change goes through a pull request, history stays
+linear (squash or rebase merges), and force pushes are blocked.
+
+1. Branch from `main`: `git switch -c fix/short-name`.
+2. Make the change. Use [Conventional Commits](https://www.conventionalcommits.org)
+   messages (`fix: …`, `feat: …`, `docs: …`).
+3. Run the test kit; every scenario must pass:
+   ```sh
+   tests/run.sh
+   ```
+   Add or update a scenario in `tests/lull_test.py` when behaviour changes.
+4. Open a pull request (`gh pr create --fill`) and squash-merge it once it is green.
+
+## Releases
+
+1. In a pull request:
+   - bump `version` in `package.json` (semver: fixes are patches, new behaviour is minor);
+   - add a `## [x.y.z] - YYYY-MM-DD` section at the top of `CHANGELOG.md`
+     (Pi shows it to users when the version increases);
+   - update "Tested with Pi …" in the README if the tested Pi version changed.
+2. Merge, then tag the merge commit and publish the release:
+   ```sh
+   git switch main && git pull --ff-only
+   git tag -a vX.Y.Z -m "pi-lull X.Y.Z" && git push origin vX.Y.Z
+   gh release create vX.Y.Z --title "pi-lull X.Y.Z" --notes-file <(sed -n '/^## \[X.Y.Z\]/,/^## \[/p' CHANGELOG.md | sed '1d;$d')
+   ```
+3. Users who installed `git:github.com/ajsait/pi-lull` get it with
+   `pi update --extensions`; pinned installs move by installing the new tag.
+
+## After a Pi upgrade
+
+Pi has no public API for this view, so new Pi releases can break it. Run
+`tests/run.sh` on the new Pi. If something fails, fix it in a pull request, record
+the newly tested Pi version in the README and the changelog, and release.

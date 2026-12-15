@@ -159,6 +159,9 @@ Scenarios: `live`, `expand`, `commands`, `edge`, `resume`, `presentation-only`,
 `parallel`, `reload` and `perf`. The first run installs `pyte` into
 `~/.cache/pi-lull-tests/`.
 
+Contributions go through pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md) for
+the workflow and release checklist.
+
 ## Credits
 
 pi-lull started from [Pi Calm](https://github.com/kunchenguid/dotfiles/tree/main/home/.pi/agent/extensions/calm)
