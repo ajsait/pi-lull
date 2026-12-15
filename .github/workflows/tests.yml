@@ -22,8 +22,6 @@ jobs:
         # 1.10.0 is the tested version and a required check; latest is an early warning.
         pi: ["1.10.0", "latest"]
     continue-on-error: ${{ matrix.pi == 'latest' }}
-    env:
-      TMPDIR: ${{ runner.temp }}/screens
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,7 +33,11 @@ jobs:
       - name: Install Pi ${{ matrix.pi }}
         run: npm install --global "@earendil-works/pi-coding-agent@${{ matrix.pi }}"
       - name: Run the rendering test kit
-        run: mkdir -p "$TMPDIR" && tests/run.sh
+        # Screens of failing scenarios are kept under $TMPDIR for the upload below.
+        run: |
+          export TMPDIR="$RUNNER_TEMP/screens"
+          mkdir -p "$TMPDIR"
+          tests/run.sh
       - name: Upload captured screens
         if: failure()
         uses: actions/upload-artifact@v4
