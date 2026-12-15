@@ -4,9 +4,6 @@
 assistant's replies stay in front; tool calls shrink to one status line each,
 successes fold away, failures stay readable, and thinking is hidden.
 
-Presentation only: tools run normally, the model sees every result, and session
-files and exports stay complete.
-
 ```text
  Run the tests and fix the failing one.
 
@@ -24,73 +21,128 @@ files and exports stay complete.
 Without pi-lull, the same turn shows every command, its full output, each diff
 and the model's reasoning.
 
-## Install
+## Features
+
+**A clean conversation**
+- **Compact tool calls.** Every tool call (Pi's built-in tools, extension tools and
+  MCP tools) becomes one status line: `✓ Read src/app.ts · 0.3s`. Commands,
+  scripts, file contents and raw output are not shown.
+- **Live progress.** Running tools show a spinner and elapsed time:
+  `⠹ Running command · 12s`.
+- **Readable failures.** Failed tools stay red with the exit code and the last three
+  lines of the error: `✗ Command failed · exit 1`.
+- **Folded successes.** Three or more consecutive successes collapse into one line:
+  `✓ 14 tools completed · 6 commands, 5 reads, 3 edits`.
+- **Calm parallel runs.** Parallel tools stack without blank lines, and a batch
+  folds only once all of its tools have finished, so lines do not jump mid-run.
+- **No thinking.** Model reasoning is hidden, whatever `hideThinkingBlock` is set
+  to. `/lull thinking` brings it back while tool calls stay compact.
+- **Works on history.** Resumed sessions get the same view.
+
+**Details on demand**
+- **Click a summary** to unfold it into status lines under a `▾` header; click the
+  header to fold it again.
+- **Click a status line** for Pi's full view of that call (command, output, diff);
+  click again to collapse. Works on running tools too.
+- **Ctrl+O** shows every tool call in full; turning it off regroups everything.
+- **`/lull commands`** (optional) shows the program a Bash call runs:
+  `Running git · 3s`, `pytest failed · exit 1`. Never its arguments.
+- **`/lull off`** restores Pi's stock view instantly.
+
+**Safe by design**
+- **Presentation only.** Tools run normally, the model sees every result, and
+  session files, token usage, permissions, compaction and `/export` / `/share` are
+  untouched. A test checks that the stored session is identical with Lull on and off.
+- **Nothing important hidden.** Your messages, assistant replies, steering
+  messages, approval dialogs, Pi's working indicator and the footer stay as they are.
+- **Fast.** About 1.5 ms per frame on a 1,000-call session, versus about 2 ms for
+  stock Pi.
+- **Reload-safe.** `/reload` and updates never stack patches.
+- **Tested.** A rendering test kit drives the real Pi and checks the screen.
+
+pi-lull is a display filter, **not** a redaction or privacy tool.
+
+## Installation
+
+**Requirements:** Pi 1.10.0 (the tested version; see [Compatibility](#compatibility)).
+The optional test kit also needs `python3`.
+
+**Install** (follows the `main` branch):
 
 ```sh
 pi install git:github.com/ajsait/pi-lull
 ```
 
-Then restart Pi or run `/reload`. Lull starts **off**; type `/lull` to turn it on.
-Your choice is remembered.
+Then restart Pi or run `/reload`, and type **`/lull`** to turn it on. Lull starts
+off, and your choice is remembered.
 
-Tested with **Pi 1.10.0**. Pi has no public API for this kind of view, so pi-lull
-wraps a few of Pi's rendering methods (see [How it works](#how-it-works)); a new Pi
-release can break it. If a method disappears, pi-lull logs
-`pi-lull: … adapter unavailable` and turns off only that part.
+**Other ways to install:**
 
-## Use
+```sh
+# Pin a release instead of following main
+pi install git:github.com/ajsait/pi-lull@v0.1.0
+
+# Try it for one session without installing
+pi -e git:github.com/ajsait/pi-lull
+
+# Install for the current project only (written to .pi/settings.json)
+pi install -l git:github.com/ajsait/pi-lull
+
+# From a local clone, for example to hack on it
+git clone https://github.com/ajsait/pi-lull.git
+pi install ./pi-lull
+```
+
+**Update:** `pi update --extensions`, then `/reload`. A pinned `@v0.1.0` install
+stays on that release; install a newer tag to move.
+
+**Uninstall:** `pi remove git:github.com/ajsait/pi-lull`, then restart Pi. Your
+settings files (below) are left behind; delete them if you like.
+
+**Coming from Pi Calm or pi-hush?** Remove them first. They patch the same parts
+of Pi, and running two of them at once gives unpredictable results.
+
+## Usage
 
 | Command / action | Effect |
 |---|---|
 | `/lull` | Toggle Lull. |
 | `/lull on` · `/lull off` | Turn it on or off explicitly. |
-| `/lull thinking` | Show thinking while tool calls stay compact. |
-| `/lull commands` | Show Bash program names: `Running git · 3s`, `pytest failed · exit 1`. Only the program name, never arguments. |
-| Click `✓ N tools completed` | Unfold it into status lines under a `▾` header. |
-| Click the `▾` header | Fold the run back. |
-| Click a status line | Pi's full view of that tool call; click again to collapse. |
-| Ctrl+O | Full view of every tool call; turning it off regroups unfolded runs. |
+| `/lull thinking` | Toggle showing thinking while tool calls stay compact. |
+| `/lull commands` | Toggle Bash program names (`Running git`). |
+| Click `✓ N tools completed` | Unfold into status lines. |
+| Click the `▾` header | Fold back. |
+| Click a status line | Full view of that tool call; click again to collapse. |
+| Ctrl+O | Full view of every tool call; off again regroups. |
 
-Clicks need Pi's fullscreen mode (the default). In regular mode the terminal owns
-the mouse, so use Ctrl+O or `/lull off`.
+Clicks need Pi's fullscreen mode, the default (`tuiMode: "fullscreen"`). In regular
+mode the terminal owns the mouse, so use Ctrl+O or `/lull off`.
 
-Settings are files under Pi's agent directory (`~/.pi/agent` by default):
-`lull`, `lull-thinking` and `lull-commands`, each containing `on` or `off`.
+Settings are stored as files under Pi's agent directory (`~/.pi/agent` by default,
+or `PI_CODING_AGENT_DIR`): `lull`, `lull-thinking` and `lull-commands`, each
+containing `on` or `off`.
 
-## What it changes
+## Compatibility
 
-While on:
-
-- **Tool calls** (built-in, extension and MCP tools, live and in history) become
-  one line: `⠹ Running command · 12s`, `✓ Read src/app.ts · 0.3s`,
-  `✗ Command failed · exit 1`, plus the last three lines of the error.
-- **Three or more consecutive successes** fold into
-  `✓ N tools completed · 2 commands, 1 read`. A parallel batch folds only once all
-  of its tools have finished, so lines do not jump around mid-run.
-- **Thinking** is hidden, whatever `hideThinkingBlock` is set to.
-- Tool lines stack without blank lines, also across turns that show no text.
-
-Unchanged: your messages, assistant replies, steering messages, approval dialogs,
-Pi's working indicator, the footer, and `/export` and `/share` (always the full
-transcript). Output of your own `!` commands is also left as is.
-
-pi-lull is a display filter, **not** a redaction or privacy tool.
+Tested with **Pi 1.10.0**. Pi has no public API for this kind of view, so pi-lull
+wraps a few of Pi's rendering methods (see [How it works](#how-it-works)), and a
+new Pi release can break it. If a method disappears, pi-lull logs
+`pi-lull: … adapter unavailable` and turns off only that part; Pi keeps working.
+After upgrading Pi, run the [test kit](#development) to check.
 
 ## How it works
 
 - `lib/tool-rows.ts` wraps `ToolExecutionComponent.render`, `handleMouse` and
   `markExecutionStarted`; `Container.addChild`, only to record each tool row's
   parent; and the TUI's `doRender`, only to count frames, so grouping is computed
-  once per frame (about 1.5 ms per frame on a 1,000-call session, versus about 2 ms
-  for stock Pi).
+  once per frame.
 - `lib/thinking.ts` wraps `AssistantMessageComponent.updateContent` and drops
-  thinking blocks from the copy it draws.
+  thinking blocks from the copy it draws; the stored message is never changed.
 - `lib/patch.ts` stores Pi's original methods once per process and wraps those on
-  every load, so `/reload` and updates never stack wrappers.
+  every load.
 
 Pi still builds every row normally, so `/lull off` restores the stock view
-instantly. Avoid running pi-lull together with other extensions that hide tool rows
-(such as Pi Calm or pi-hush); they patch the same methods.
+instantly.
 
 ## Development
 
@@ -103,10 +155,9 @@ LULL_TEST_EXTENSIONS=~/.pi/agent/extensions tests/run.sh   # also load your exte
 
 The kit drives the real `pi` on your `PATH` in a pseudo-terminal with a scripted
 local model (no network or credentials) and asserts on the rendered screen.
-Scenarios: `live`, `expand`, `commands`, `edge`, `resume`, `presentation-only`
-(the stored session is identical with Lull on and off), `parallel`, `reload` and
-`perf`. It needs `python3`; the first run installs `pyte` into
-`~/.cache/pi-lull-tests/`. Run it after every Pi upgrade.
+Scenarios: `live`, `expand`, `commands`, `edge`, `resume`, `presentation-only`,
+`parallel`, `reload` and `perf`. The first run installs `pyte` into
+`~/.cache/pi-lull-tests/`.
 
 ## Credits
 
