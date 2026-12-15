@@ -1,0 +1,45 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # weekly, to catch new Pi releases that break pi-lull
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests (Pi ${{ matrix.pi }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1.10.0 is the tested version and a required check; latest is an early warning.
+        pi: ["1.10.0", "latest"]
+    continue-on-error: ${{ matrix.pi == 'latest' }}
+    env:
+      TMPDIR: ${{ runner.temp }}/screens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Pi ${{ matrix.pi }}
+        run: npm install --global "@earendil-works/pi-coding-agent@${{ matrix.pi }}"
+      - name: Run the rendering test kit
+        run: mkdir -p "$TMPDIR" && tests/run.sh
+      - name: Upload captured screens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-pi-${{ matrix.pi }}
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
