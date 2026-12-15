@@ -49,6 +49,7 @@ class Pi:
             open(f"{self.agent}/lull", "w").write(lull + "\n")
             open(f"{self.agent}/lull-commands", "w").write(commands + "\n")
             open(f"{self.project}/notes.txt", "w").write("line one\nSECRET_FILE_CONTENT\nline three\n")
+            open(f"{self.project}/draft.txt", "w").write("line one\nSECRET_FILE_CONTENT\nline three\n")
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.ByteStream(self.screen)
         env = dict(os.environ, PI_CODING_AGENT_DIR=self.agent, PI_OFFLINE="1", TERM="xterm-256color",
@@ -241,21 +242,21 @@ def scenario_expand(pi):
     present(folded, "✓ 3 tools completed", "✓ 4 tools completed")
     pi.click("✓ 4 tools completed")
     unfolded = pi.snap("unfolded")
-    present(unfolded, "▾ 4 tools completed", "✓ Edited notes.txt", "✓ Slow custom completed · 3.0s",
+    present(unfolded, "▾ 4 tools completed", "✓ Edited draft.txt", "✓ Slow custom completed · 3.0s",
             "✓ Wrote out.txt", "✓ Guarded completed")
     absent(unfolded, "✓ 4 tools completed", "RAW_WRITE_CONTENT")
     pi.click("▾ 4 tools completed")  # header folds the run back
     refolded = pi.snap("refolded")
     present(refolded, "✓ 4 tools completed")
-    absent(refolded, "▾", "Edited notes.txt")
+    absent(refolded, "▾", "Edited draft.txt")
     pi.click("✓ 4 tools completed")
     # First row of the run expanded to stock form: header stays above it and still folds.
-    pi.click("✓ Edited notes.txt")
+    pi.click("✓ Edited draft.txt")
     head_expanded = pi.snap("head-expanded")
     present(head_expanded, "▾ 4 tools completed", "+2 EDITED_CONTENT")
     pi.click("+2 EDITED_CONTENT")  # click inside the stock row collapses it (offset mapping)
-    present(pi.snap("head-collapsed"), "▾ 4 tools completed", "✓ Edited notes.txt")
-    pi.click("✓ Edited notes.txt")
+    present(pi.snap("head-collapsed"), "▾ 4 tools completed", "✓ Edited draft.txt")
+    pi.click("✓ Edited draft.txt")
     pi.click("▾ 4 tools completed")
     folded_again = pi.snap("head-refolded")
     present(folded_again, "✓ 4 tools completed")
@@ -271,7 +272,7 @@ def scenario_expand(pi):
     collapsed = pi.snap("ctrl-o-off")
     # Turning Ctrl+O off regroups the run unfolded above.
     present(collapsed, "✓ 3 tools completed", "✓ 4 tools completed")
-    absent(collapsed, *RAW, "▾", "Edited notes.txt")
+    absent(collapsed, *RAW, "▾", "Edited draft.txt")
 
 
 def scenario_commands(pi):
@@ -350,7 +351,10 @@ def scenario_presentation_only(pi):
         off.close()
     on_session, off_session = normalised_session(pi.root), normalised_session(off.root)
     expect(len(on_session) > 10, "session too short to compare")
-    expect(on_session == off_session, "session data differs between Lull on and off")
+    if on_session != off_session:
+        import difflib
+        diff = "\n".join(list(difflib.unified_diff(off_session, on_session, "lull-off", "lull-on", lineterm="", n=0))[:12])
+        raise Failure("session data differs between Lull on and off\n" + diff[:3000])
 
 
 def scenario_parallel(pi):
