@@ -1,6 +1,6 @@
 // pi-lull working scene: a tree that grows through the run.
 //
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 //
 // Each run plants a seed. It sprouts and branches out over the first seconds,
 // then every finished tool adds a leaf (every fifth a pink blossom). A failed

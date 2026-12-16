@@ -1,6 +1,6 @@
 // pi-lull working scene: a zen garden that records the run.
 //
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 //
 // A rake drags slowly back and forth across the sand, leaving lines behind it
 // (≈ on one pass, ~ on the next). Every finished tool sets a stone where the rake

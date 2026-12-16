@@ -426,8 +426,17 @@ def scenario_scene_garden(pi):
     pi.send("/go", enter=True)
     pi.wait_for("Running command", 20)
     pi.wait_for("(●)", 10)  # the first finished tool's stone, once its ripple settles
+    pi.pump(0.5)  # let the frame finish: the needle can arrive before the rest of its line
     running = pi.snap("running")
     present(running, "Working · ", "ш", "≈")
+    # /lull off mid-run brings Pi's row back at once; /lull on brings the scene back.
+    pi.send("/lull off", enter=True, settle=1.5)
+    off = pi.snap("off-mid-run")
+    absent(off, "ш", "Working · ")
+    expect(STOCK_WORKING_ROW.search(off), "Pi's working row not back after /lull off", off)
+    pi.send("/lull on", enter=True, settle=1.5)
+    running = pi.snap("on-mid-run")
+    present(running, "ш")
     done = scene_run_ends(pi, running)
     absent(done, "ш")
 
@@ -435,6 +444,7 @@ def scenario_scene_garden(pi):
 def scenario_scene_cradle(pi):
     pi.send("/go", enter=True)
     pi.wait_for("· 1 failed", 25)  # the tally counts the failing command
+    pi.pump(0.5)
     running = pi.snap("running")
     present(running, "╶─┬┬┬┬┬─╴", "Working · ", "done · 1 failed")
     done = scene_run_ends(pi, running)
@@ -455,9 +465,37 @@ def scenario_scene_tree(pi):
     pi.wait_for("Running command", 20)
     # Fully grown after 9 s, with leaves from the tools finished so far.
     pi.wait_for("\\_|_/", 15)
+    pi.pump(0.5)
     running = pi.snap("running")
     present(running, "Working · ", "♣")
     scene_run_ends(pi, running)
+
+
+def scenario_scene_edge(pi):
+    """Narrow terminal: every scene fits; Esc abort removes the scene."""
+    pi.send("/go", enter=True)
+    pi.wait_for("Running command", 20)
+    for scene in ("garden", "cradle", "tree"):
+        pi.send(f"/lull scene {scene}", enter=True, settle=1.2)
+        screen = pi.snap(f"narrow-{scene}")
+        present(screen, "Working · ")
+        for line in pi.lines():
+            expect(len(line) <= pi.cols, f"{scene}: line wider than terminal: {line!r}", screen)
+    pi.send("\x1b", settle=2.5)
+    aborted = pi.snap("aborted")
+    present(aborted, "aborted")
+    absent(aborted, "Working · ", "\\_|_/")
+
+
+def scenario_scene_stock(pi):
+    """With the stock scene, Lull never re-shows a working row another extension hid."""
+    pi.send("/lull off", enter=True, settle=1.0)
+    pi.send("/lull on", enter=True, settle=1.0)
+    pi.send("/go", enter=True)
+    pi.wait_for("Running command", 20)
+    pi.pump(1.0)
+    running = pi.snap("running")
+    expect(not STOCK_WORKING_ROW.search(running), "Lull re-showed a working row another extension hid", running)
 
 
 def write_long_session(root, project, turns=400, calls=(2, 3, 3)):
@@ -532,6 +570,8 @@ SCENARIOS = {
     "scene-garden": (scenario_scene_garden, {"scene": "garden"}),
     "scene-cradle": (scenario_scene_cradle, {"scene": "cradle"}),
     "scene-tree": (scenario_scene_tree, {"scene": "tree"}),
+    "scene-edge": (scenario_scene_edge, {"scene": "garden", "cols": 48, "rows": 40}),
+    "scene-stock": (scenario_scene_stock, {"extra": ("-e", f"{HERE}/hide_working.ts")}),
     "perf": (scenario_perf, {}),
 }
 

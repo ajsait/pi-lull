@@ -188,7 +188,8 @@ LULL_TEST_EXTENSIONS=~/.pi/agent/extensions tests/run.sh   # also load your exte
 The kit drives the real `pi` on your `PATH` in a pseudo-terminal with a scripted
 local model (no network or credentials) and asserts on the rendered screen.
 Scenarios: `live`, `expand`, `commands`, `edge`, `resume`, `presentation-only`,
-`parallel`, `reload`, `scene-garden`, `scene-cradle`, `scene-tree` and `perf`. The first run installs `pyte` into
+`parallel`, `reload`, `scene-garden`, `scene-cradle`, `scene-tree`, `scene-edge`,
+`scene-stock` and `perf`. The first run installs `pyte` into
 `~/.cache/pi-lull-tests/`.
 
 Contributions go through pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md) for

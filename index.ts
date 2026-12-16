@@ -117,18 +117,9 @@ export default function (pi: ExtensionAPI) {
   });
 
   // One agent run spans agent_start to agent_settled (also emitted on abort and failure).
-  pi.on("agent_start", (_event, ctx) => {
-    workingRow.setAgentRunning(true);
-    workingRow.apply(ctx.ui, lullPresentationIsActive());
-  });
-  pi.on("agent_settled", (_event, ctx) => {
-    workingRow.setAgentRunning(false);
-    workingRow.apply(ctx.ui, lullPresentationIsActive());
-  });
-  pi.on("session_shutdown", (_event, ctx) => {
-    workingRow.setAgentRunning(false);
-    workingRow.apply(ctx.ui, lullPresentationIsActive());
-  });
+  pi.on("agent_start", (_event, ctx) => workingRow.setAgentRunning(true, ctx.ui, lullPresentationIsActive()));
+  pi.on("agent_settled", (_event, ctx) => workingRow.setAgentRunning(false, ctx.ui, lullPresentationIsActive()));
+  pi.on("session_shutdown", (_event, ctx) => workingRow.setAgentRunning(false, ctx.ui, lullPresentationIsActive()));
   pi.on("tool_execution_end", (event) => workingRow.toolFinished(event.isError));
 
   pi.registerCommand("lull", {

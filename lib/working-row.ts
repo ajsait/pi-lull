@@ -8,6 +8,9 @@
 // Scenes only appear while Lull is on; /lull off restores Pi's row at once.
 // This module is Lull's only caller of setWorkingVisible() and owns the scene
 // widget. Both are public extension APIs, so no Pi internals are patched here.
+// Pi's working-row visibility is global, so it is only touched when a scene
+// appears or goes: with "stock", another extension's choice is left alone. A
+// scene that throws is dropped for this extension lifetime, with one diagnostic.
 
 import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { createCradleScene } from "./scenes/cradle.ts";
@@ -33,7 +36,8 @@ export function isSceneName(value: string): value is SceneName {
 export type LullWorkingRow = {
   scene(): SceneName;
   setScene(name: SceneName): void;
-  setAgentRunning(running: boolean): void;
+  /** Mark the start or end of an agent run and show or hide the scene to match. */
+  setAgentRunning(running: boolean, ui: ExtensionUIContext, lullActive: boolean): void;
   toolFinished(isError: boolean): void;
   /** Start a new session: every scene back to its first frame. */
   reset(): void;
@@ -45,6 +49,7 @@ export function createLullWorkingRow(): LullWorkingRow {
   let name: SceneName = "stock";
   let agentRunning = false;
   let shown: SceneName | undefined;
+  const broken = new Set<SceneName>();
   // One instance per scene and extension lifetime, so a scene resumes where it stopped.
   const instances = new Map<SceneName, LullWorkingScene>();
   const current = (): LullWorkingScene | undefined => {
@@ -52,6 +57,26 @@ export function createLullWorkingRow(): LullWorkingRow {
     let scene = instances.get(name);
     if (!scene) instances.set(name, (scene = SCENES[name]()));
     return scene;
+  };
+
+  const apply = (ui: ExtensionUIContext, lullActive: boolean): void => {
+    const next = lullActive && agentRunning && name !== "stock" && !broken.has(name) ? name : undefined;
+    // Only install or remove the widget on a real change, so its timer never duplicates.
+    if (next === shown) return;
+    const wasShown = shown !== undefined;
+    shown = next;
+    const scene = current();
+    const failed = (error: unknown) => {
+      const reason = error instanceof Error ? error.message : String(error);
+      console.error(`pi-lull: working scene "${next}" failed, showing Pi's working row instead. ${reason}`);
+      if (next) broken.add(next);
+      apply(ui, lullActive);
+    };
+    ui.setWidget(
+      WIDGET_KEY,
+      next && scene ? (tui, theme) => createLullSceneWidget(tui, theme, scene, failed) : undefined,
+    );
+    if (wasShown !== (next !== undefined)) ui.setWorkingVisible(next === undefined);
   };
 
   return {
@@ -62,24 +87,16 @@ export function createLullWorkingRow(): LullWorkingRow {
       // Switching mid-run starts the new scene fresh rather than on a stale run.
       if (agentRunning) current()?.runStarted?.();
     },
-    setAgentRunning: (running) => {
+    setAgentRunning: (running, ui, lullActive) => {
       if (running && !agentRunning) current()?.runStarted?.();
       agentRunning = running;
+      apply(ui, lullActive);
     },
     toolFinished: (isError) => current()?.toolFinished?.(isError),
     reset: () => {
       agentRunning = false;
       for (const scene of instances.values()) scene.reset();
     },
-    apply(ui, lullActive) {
-      const next = lullActive && agentRunning && name !== "stock" ? name : undefined;
-      // Only install or remove the widget on a real change, so its timer never duplicates.
-      if (next !== shown) {
-        shown = next;
-        const scene = current();
-        ui.setWidget(WIDGET_KEY, next && scene ? (tui, theme) => createLullSceneWidget(tui, theme, scene) : undefined);
-      }
-      ui.setWorkingVisible(!next);
-    },
+    apply,
   };
 }

@@ -4,11 +4,16 @@
 // Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
 // The widget pattern (tick scheduler, freeze on dispose) follows Pi Calm's boat.
 //
-// A scene is driven by ticks, not timestamps, and rebuilds every frame from its
-// state and the given width, so resizes need no extra handling. It must always
-// return the same number of rows so the editor below never jumps. Presentation only.
+// A scene's motion is driven by ticks, not timestamps (only the elapsed-time label
+// reads the clock), and it rebuilds every frame from its state and the given
+// width, so resizes need no extra handling. It must always return the same number
+// of rows so the editor below never jumps. Presentation only.
+//
+// Pi renders widgets without catching errors, so the widget fences every call into
+// the scene: on the first error it goes blank, stops its timer and reports once
+// through onError, and Pi keeps running.
 
-import type { Theme } from "@earendil-works/pi-coding-agent";
+import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import type { Component, TUI } from "@earendil-works/pi-tui";
 
 export type LullWorkingScene = {
@@ -32,9 +37,9 @@ export function workingLabel(startedAt: number, now = Date.now()): string {
 /** Fixed-width cell canvas: one colour per cell, joined into rows with few escape codes. */
 export function createCanvas(width: number, height: number) {
   const chars = Array.from({ length: height }, () => Array<string>(width).fill(" "));
-  const colors = Array.from({ length: height }, () => Array<string | undefined>(width).fill(undefined));
+  const colors = Array.from({ length: height }, () => Array<ThemeColor | undefined>(width).fill(undefined));
   return {
-    put(row: number, col: number, text: string, color?: string) {
+    put(row: number, col: number, text: string, color?: ThemeColor) {
       for (let i = 0; i < text.length; i++) {
         const c = col + i;
         if (row < 0 || row >= height || c < 0 || c >= width) continue;
@@ -46,10 +51,10 @@ export function createCanvas(width: number, height: number) {
       return chars.map((line, row) => {
         let out = "";
         let run = "";
-        let runColor: string | undefined;
+        let runColor: ThemeColor | undefined;
         const flush = () => {
           if (!run) return;
-          out += runColor ? theme.fg(runColor as Parameters<Theme["fg"]>[0], run) : run;
+          out += runColor ? theme.fg(runColor, run) : run;
           run = "";
         };
         for (let c = 0; c < width; c++) {
@@ -67,26 +72,49 @@ export function createCanvas(width: number, height: number) {
   };
 }
 
-/** The temporary widget. Disposing it freezes the scene; the next run resumes it. */
+/**
+ * The temporary widget. Disposing it freezes the scene; the next run resumes it.
+ * onError is called at most once, outside Pi's render pass.
+ */
 export function createLullSceneWidget(
   tui: TUI,
   theme: Theme,
   scene: LullWorkingScene,
+  onError: (error: unknown) => void,
 ): Component & { dispose(): void } {
-  let disposed = false;
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    clearInterval(timer);
+  };
+  const fail = (error: unknown) => {
+    if (stopped) return;
+    stop();
+    // Never change widgets from inside Pi's render pass.
+    setTimeout(() => onError(error), 0);
+  };
   const timer = setInterval(() => {
-    if (disposed) return;
-    scene.tick();
+    if (stopped) return;
+    try {
+      scene.tick();
+    } catch (error) {
+      fail(error);
+    }
     tui.requestRender();
   }, scene.tickMs);
   // The animation must never keep Pi's process alive on its own.
   timer.unref?.();
   return {
-    render: (width) => (disposed ? [] : scene.render(width, theme)),
-    invalidate: () => {},
-    dispose: () => {
-      disposed = true;
-      clearInterval(timer);
+    render: (width) => {
+      if (stopped) return [];
+      try {
+        return scene.render(width, theme);
+      } catch (error) {
+        fail(error);
+        return [];
+      }
     },
+    invalidate: () => {},
+    dispose: stop,
   };
 }

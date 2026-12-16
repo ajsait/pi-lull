@@ -1,6 +1,6 @@
 // pi-lull working scene: a Newton's cradle.
 //
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 //
 // Five balls swing forever: the left ball swings in, clicks, and the right ball
 // swings out, hanging a beat at the top of each swing. Beside it, the elapsed
