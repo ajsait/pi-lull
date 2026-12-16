@@ -31,7 +31,7 @@ class Failure(Exception):
 
 
 class Pi:
-    def __init__(self, name, lull="on", commands="off", settings=None, cols=110, rows=60, root=None, extra=(), script=""):
+    def __init__(self, name, lull="on", commands="off", scene=None, settings=None, cols=110, rows=60, root=None, extra=(), script=""):
         self.name, self.cols, self.rows = name, cols, rows
         self.root = root or os.path.join(OUT_ROOT, name)
         self.agent, self.project = f"{self.root}/agent", f"{self.root}/project"
@@ -48,6 +48,8 @@ class Pi:
             json.dump(base, open(f"{self.agent}/settings.json", "w"))
             open(f"{self.agent}/lull", "w").write(lull + "\n")
             open(f"{self.agent}/lull-commands", "w").write(commands + "\n")
+            if scene:
+                open(f"{self.agent}/lull-scene", "w").write(scene + "\n")
             open(f"{self.project}/notes.txt", "w").write("line one\nSECRET_FILE_CONTENT\nline three\n")
             open(f"{self.project}/draft.txt", "w").write("line one\nSECRET_FILE_CONTENT\nline three\n")
         self.screen = pyte.Screen(cols, rows)
@@ -57,6 +59,7 @@ class Pi:
         for key in ("PI_CODING_AGENT", "PI_SESSION_FILE", "PI_SESSION_ID"):
             env.pop(key, None)
         self.closed = False
+        self.in_frame = False
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(self.project)
@@ -78,8 +81,15 @@ class Pi:
         self._drain(seconds)
 
     def _drain(self, seconds):
+        """Read for `seconds`, then finish the frame in progress.
+
+        Pi wraps each frame in synchronized output (CSI ?2026h ... ?2026l), so a real
+        terminal shows whole frames. pyte ignores those markers, so without this a
+        snapshot could catch half a frame, e.g. a line whose end is not written yet.
+        """
         end = time.time() + seconds
-        while time.time() < end:
+        frame_deadline = end + 1.0
+        while time.time() < end or (self.in_frame and time.time() < frame_deadline):
             ready, _, _ = select.select([self.fd], [], [], 0.05)
             if ready:
                 try:
@@ -88,6 +98,9 @@ class Pi:
                     return
                 if b"\x1b[6n" in data:
                     os.write(self.fd, b"\x1b[1;1R")
+                begin, finish = data.rfind(b"\x1b[?2026h"), data.rfind(b"\x1b[?2026l")
+                if begin != -1 or finish != -1:
+                    self.in_frame = begin > finish
                 self.stream.feed(data)
 
     def send(self, text, enter=False, settle=0.4):
@@ -403,6 +416,97 @@ def scenario_reload(pi):
     absent(off, "tools completed")
 
 
+STOCK_WORKING_ROW = re.compile(f"[{SPINNER}] Working")
+
+
+def scene_run_ends(pi, running):
+    """Pi's own working row stays hidden while a scene shows; both are gone once the run ends."""
+    expect(not STOCK_WORKING_ROW.search(running), "Pi's working row shown alongside the scene", running)
+    absent(running, *RAW, *THINKING)
+    pi.wait_for("APPROVAL_REQUEST_VISIBLE", 40)
+    pi.send("\r")
+    pi.wait_for("VISIBLE_FINAL_ANSWER", 30)
+    pi.pump(1.0)
+    done = pi.snap("done")
+    absent(done, "Working · ")
+    expect(not STOCK_WORKING_ROW.search(done), "working row left after the run", done)
+    return done
+
+
+def scenario_scene_garden(pi):
+    pi.send("/go", enter=True)
+    pi.wait_for("Running command", 20)
+    pi.wait_for("(●)", 10)  # the first finished tool's stone, once its ripple settles
+    pi.wait_for("ш", 5)  # the rake lifts while it crosses a stone, so wait for its tines
+    running = pi.snap("running")
+    present(running, "Working · ", "≈")
+    # /lull off mid-run brings Pi's row back at once; /lull on brings the scene back.
+    pi.send("/lull off", enter=True, settle=1.5)
+    off = pi.snap("off-mid-run")
+    absent(off, "ш", "Working · ")
+    expect(STOCK_WORKING_ROW.search(off), "Pi's working row not back after /lull off", off)
+    pi.send("/lull on", enter=True, settle=1.5)
+    running = pi.snap("on-mid-run")
+    present(running, "Working · ", "≈")
+    done = scene_run_ends(pi, running)
+    absent(done, "ш")
+
+
+def scenario_scene_cradle(pi):
+    pi.send("/go", enter=True)
+    pi.wait_for("· 1 failed", 25)  # the tally counts the failing command
+    running = pi.snap("running")
+    present(running, "╶─┬┬┬┬┬─╴", "Working · ", "done · 1 failed")
+    done = scene_run_ends(pi, running)
+    absent(done, "╶─┬┬┬┬┬─╴")
+    # The choice is saved; an unknown scene changes nothing.
+    scene_file = f"{pi.agent}/lull-scene"
+    pi.send("/lull scene tree", enter=True, settle=1.0)
+    expect(open(scene_file).read() == "tree\n", "scene choice not saved", pi.snap("saved"))
+    pi.send("/lull scene bogus", enter=True, settle=1.0)
+    present(pi.snap("unknown"), "Current: tree")
+    expect(open(scene_file).read() == "tree\n", "unknown scene overwrote the choice")
+    pi.send("/lull scene stock", enter=True, settle=1.0)
+    expect(open(scene_file).read() == "stock\n", "stock not saved")
+
+
+def scenario_scene_tree(pi):
+    pi.send("/go", enter=True)
+    pi.wait_for("Running command", 20)
+    # Fully grown after 9 s, with leaves from the tools finished so far.
+    pi.wait_for("\\_|_/", 15)
+    running = pi.snap("running")
+    present(running, "Working · ", "♣")
+    scene_run_ends(pi, running)
+
+
+def scenario_scene_edge(pi):
+    """Narrow terminal: every scene fits; Esc abort removes the scene."""
+    pi.send("/go", enter=True)
+    pi.wait_for("Running command", 20)
+    for scene in ("garden", "cradle", "tree"):
+        pi.send(f"/lull scene {scene}", enter=True, settle=1.2)
+        screen = pi.snap(f"narrow-{scene}")
+        present(screen, "Working · ")
+        for line in pi.lines():
+            expect(len(line) <= pi.cols, f"{scene}: line wider than terminal: {line!r}", screen)
+    pi.send("\x1b", settle=2.5)
+    aborted = pi.snap("aborted")
+    present(aborted, "aborted")
+    absent(aborted, "Working · ", "\\_|_/")
+
+
+def scenario_scene_stock(pi):
+    """With the stock scene, Lull never re-shows a working row another extension hid."""
+    pi.send("/lull off", enter=True, settle=1.0)
+    pi.send("/lull on", enter=True, settle=1.0)
+    pi.send("/go", enter=True)
+    pi.wait_for("Running command", 20)
+    pi.pump(1.0)
+    running = pi.snap("running")
+    expect(not STOCK_WORKING_ROW.search(running), "Lull re-showed a working row another extension hid", running)
+
+
 def write_long_session(root, project, turns=400, calls=(2, 3, 3)):
     """A long history: thinking-only turns of successful bash calls, i.e. one huge foldable run."""
     os.makedirs(f"{root}/sessions", exist_ok=True)
@@ -472,6 +576,11 @@ SCENARIOS = {
     "presentation-only": (scenario_presentation_only, {}),
     "parallel": (scenario_parallel, {"script": "parallel"}),
     "reload": (scenario_reload, {}),
+    "scene-garden": (scenario_scene_garden, {"scene": "garden"}),
+    "scene-cradle": (scenario_scene_cradle, {"scene": "cradle"}),
+    "scene-tree": (scenario_scene_tree, {"scene": "tree"}),
+    "scene-edge": (scenario_scene_edge, {"scene": "garden", "cols": 48, "rows": 40}),
+    "scene-stock": (scenario_scene_stock, {"extra": ("-e", f"{HERE}/hide_working.ts")}),
     "perf": (scenario_perf, {}),
 }
 

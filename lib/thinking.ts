@@ -1,7 +1,7 @@
 // pi-lull - thinking presentation adapter.
 //
-// Based on Pi Calm by Kun Chen, itself adapted from the Firstmate project.
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Based on Pi Calm, itself adapted from the Firstmate project.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 //
 // Verified against Pi 1.10.0. While Lull is on (and `/lull thinking` has not
 // asked to show it), thinking blocks are filtered out

@@ -1,7 +1,7 @@
 // pi-lull - shared in-memory presentation state.
 //
-// Based on Pi Calm by Kun Chen, itself adapted from the Firstmate project.
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Based on Pi Calm, itself adapted from the Firstmate project.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 //
 // Presentation only: nothing here touches session, model-context or export data.
 // HTML /export and /share do not use the TUI components Lull patches, so they
