@@ -1,6 +1,6 @@
 // pi-lull - working scenes in place of Pi's working row.
 //
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 //
 // Scene "stock" (the default) leaves Pi's "⠋ Working" row alone. Any other scene
 // hides it and shows an animation from ./scenes instead, for one whole agent run

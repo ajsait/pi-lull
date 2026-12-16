@@ -1,7 +1,7 @@
 // pi-lull - shared shape of a working scene: a small animation that replaces Pi's
 // working row while the agent runs.
 //
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 // The widget pattern (tick scheduler, freeze on dispose) follows Pi Calm's boat.
 //
 // A scene's motion is driven by ticks, not timestamps (only the elapsed-time label

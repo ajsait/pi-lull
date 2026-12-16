@@ -1,7 +1,7 @@
 // pi-lull - persisted on/off preference.
 //
-// Based on Pi Calm by Kun Chen, itself adapted from the Firstmate project.
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Based on Pi Calm, itself adapted from the Firstmate project.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 //
 // The preference lives in a plain local state file named "lull" directly under
 // Pi's agent directory (~/.pi/agent by default, PI_CODING_AGENT_DIR when set).

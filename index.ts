@@ -1,7 +1,7 @@
 // pi-lull - a standalone conversation-presentation toggle for Pi.
 //
-// Based on Pi Calm by Kun Chen, itself adapted from the Firstmate project.
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Based on Pi Calm, itself adapted from the Firstmate project.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 //
 // Verified against Pi 1.10.0. While Lull is on:
 // - thinking is hidden (./lib/thinking.ts);

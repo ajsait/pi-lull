@@ -2,8 +2,8 @@
 // approval prompt. Loaded only by tests/lull_test.py, never by Pi itself
 // (Pi loads only index.ts from an extension directory). No network.
 //
-// Pattern adapted from Pi Calm's test fixtures by Kun Chen.
-// Copyright (c) 2026 Kun Chen and Alvi Sait. MIT License - see LICENSE.
+// Pattern adapted from Pi Calm's test fixtures.
+// Copyright (c) 2026 Alvi Sait. MIT License - see LICENSE.
 import { appendFileSync } from "node:fs";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
