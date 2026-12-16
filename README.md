@@ -51,8 +51,8 @@ and the model's reasoning.
 
 **Working scenes** (optional, off by default)
 - **`/lull scene garden`**: a rake drags across the sand and every finished tool
-  sets a stone, green for a success and red for a failure, so the line ends up as a
-  picture of the run.
+  sets a stone behind it, green for a success and red for a failure, so the line
+  ends up as a picture of the run (a very long run fills the garden).
   ```text
                      \
   ≈≈≈≈≈≈≈≈≈(●)≈≈≈≈≈≈≈(●)~~~~( ● )~ · · · ·             Working · 12s

@@ -59,6 +59,7 @@ class Pi:
         for key in ("PI_CODING_AGENT", "PI_SESSION_FILE", "PI_SESSION_ID"):
             env.pop(key, None)
         self.closed = False
+        self.in_frame = False
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(self.project)
@@ -80,8 +81,15 @@ class Pi:
         self._drain(seconds)
 
     def _drain(self, seconds):
+        """Read for `seconds`, then finish the frame in progress.
+
+        Pi wraps each frame in synchronized output (CSI ?2026h ... ?2026l), so a real
+        terminal shows whole frames. pyte ignores those markers, so without this a
+        snapshot could catch half a frame, e.g. a line whose end is not written yet.
+        """
         end = time.time() + seconds
-        while time.time() < end:
+        frame_deadline = end + 1.0
+        while time.time() < end or (self.in_frame and time.time() < frame_deadline):
             ready, _, _ = select.select([self.fd], [], [], 0.05)
             if ready:
                 try:
@@ -90,6 +98,9 @@ class Pi:
                     return
                 if b"\x1b[6n" in data:
                     os.write(self.fd, b"\x1b[1;1R")
+                begin, finish = data.rfind(b"\x1b[?2026h"), data.rfind(b"\x1b[?2026l")
+                if begin != -1 or finish != -1:
+                    self.in_frame = begin > finish
                 self.stream.feed(data)
 
     def send(self, text, enter=False, settle=0.4):
@@ -426,9 +437,9 @@ def scenario_scene_garden(pi):
     pi.send("/go", enter=True)
     pi.wait_for("Running command", 20)
     pi.wait_for("(●)", 10)  # the first finished tool's stone, once its ripple settles
-    pi.pump(0.5)  # let the frame finish: the needle can arrive before the rest of its line
+    pi.wait_for("ш", 5)  # the rake lifts while it crosses a stone, so wait for its tines
     running = pi.snap("running")
-    present(running, "Working · ", "ш", "≈")
+    present(running, "Working · ", "≈")
     # /lull off mid-run brings Pi's row back at once; /lull on brings the scene back.
     pi.send("/lull off", enter=True, settle=1.5)
     off = pi.snap("off-mid-run")
@@ -436,7 +447,7 @@ def scenario_scene_garden(pi):
     expect(STOCK_WORKING_ROW.search(off), "Pi's working row not back after /lull off", off)
     pi.send("/lull on", enter=True, settle=1.5)
     running = pi.snap("on-mid-run")
-    present(running, "ш")
+    present(running, "Working · ", "≈")
     done = scene_run_ends(pi, running)
     absent(done, "ш")
 
@@ -444,7 +455,6 @@ def scenario_scene_garden(pi):
 def scenario_scene_cradle(pi):
     pi.send("/go", enter=True)
     pi.wait_for("· 1 failed", 25)  # the tally counts the failing command
-    pi.pump(0.5)
     running = pi.snap("running")
     present(running, "╶─┬┬┬┬┬─╴", "Working · ", "done · 1 failed")
     done = scene_run_ends(pi, running)
@@ -465,7 +475,6 @@ def scenario_scene_tree(pi):
     pi.wait_for("Running command", 20)
     # Fully grown after 9 s, with leaves from the tools finished so far.
     pi.wait_for("\\_|_/", 15)
-    pi.pump(0.5)
     running = pi.snap("running")
     present(running, "Working · ", "♣")
     scene_run_ends(pi, running)
