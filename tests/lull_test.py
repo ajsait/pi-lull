@@ -31,7 +31,7 @@ class Failure(Exception):
 
 
 class Pi:
-    def __init__(self, name, lull="on", commands="off", settings=None, cols=110, rows=60, root=None, extra=(), script=""):
+    def __init__(self, name, lull="on", commands="off", scene=None, settings=None, cols=110, rows=60, root=None, extra=(), script=""):
         self.name, self.cols, self.rows = name, cols, rows
         self.root = root or os.path.join(OUT_ROOT, name)
         self.agent, self.project = f"{self.root}/agent", f"{self.root}/project"
@@ -48,6 +48,8 @@ class Pi:
             json.dump(base, open(f"{self.agent}/settings.json", "w"))
             open(f"{self.agent}/lull", "w").write(lull + "\n")
             open(f"{self.agent}/lull-commands", "w").write(commands + "\n")
+            if scene:
+                open(f"{self.agent}/lull-scene", "w").write(scene + "\n")
             open(f"{self.project}/notes.txt", "w").write("line one\nSECRET_FILE_CONTENT\nline three\n")
             open(f"{self.project}/draft.txt", "w").write("line one\nSECRET_FILE_CONTENT\nline three\n")
         self.screen = pyte.Screen(cols, rows)
@@ -403,6 +405,61 @@ def scenario_reload(pi):
     absent(off, "tools completed")
 
 
+STOCK_WORKING_ROW = re.compile(f"[{SPINNER}] Working")
+
+
+def scene_run_ends(pi, running):
+    """Pi's own working row stays hidden while a scene shows; both are gone once the run ends."""
+    expect(not STOCK_WORKING_ROW.search(running), "Pi's working row shown alongside the scene", running)
+    absent(running, *RAW, *THINKING)
+    pi.wait_for("APPROVAL_REQUEST_VISIBLE", 40)
+    pi.send("\r")
+    pi.wait_for("VISIBLE_FINAL_ANSWER", 30)
+    pi.pump(1.0)
+    done = pi.snap("done")
+    absent(done, "Working · ")
+    expect(not STOCK_WORKING_ROW.search(done), "working row left after the run", done)
+    return done
+
+
+def scenario_scene_garden(pi):
+    pi.send("/go", enter=True)
+    pi.wait_for("Running command", 20)
+    pi.wait_for("(●)", 10)  # the first finished tool's stone, once its ripple settles
+    running = pi.snap("running")
+    present(running, "Working · ", "ш", "≈")
+    done = scene_run_ends(pi, running)
+    absent(done, "ш")
+
+
+def scenario_scene_cradle(pi):
+    pi.send("/go", enter=True)
+    pi.wait_for("· 1 failed", 25)  # the tally counts the failing command
+    running = pi.snap("running")
+    present(running, "╶─┬┬┬┬┬─╴", "Working · ", "done · 1 failed")
+    done = scene_run_ends(pi, running)
+    absent(done, "╶─┬┬┬┬┬─╴")
+    # The choice is saved; an unknown scene changes nothing.
+    scene_file = f"{pi.agent}/lull-scene"
+    pi.send("/lull scene tree", enter=True, settle=1.0)
+    expect(open(scene_file).read() == "tree\n", "scene choice not saved", pi.snap("saved"))
+    pi.send("/lull scene bogus", enter=True, settle=1.0)
+    present(pi.snap("unknown"), "Current: tree")
+    expect(open(scene_file).read() == "tree\n", "unknown scene overwrote the choice")
+    pi.send("/lull scene stock", enter=True, settle=1.0)
+    expect(open(scene_file).read() == "stock\n", "stock not saved")
+
+
+def scenario_scene_tree(pi):
+    pi.send("/go", enter=True)
+    pi.wait_for("Running command", 20)
+    # Fully grown after 9 s, with leaves from the tools finished so far.
+    pi.wait_for("\\_|_/", 15)
+    running = pi.snap("running")
+    present(running, "Working · ", "♣")
+    scene_run_ends(pi, running)
+
+
 def write_long_session(root, project, turns=400, calls=(2, 3, 3)):
     """A long history: thinking-only turns of successful bash calls, i.e. one huge foldable run."""
     os.makedirs(f"{root}/sessions", exist_ok=True)
@@ -472,6 +529,9 @@ SCENARIOS = {
     "presentation-only": (scenario_presentation_only, {}),
     "parallel": (scenario_parallel, {"script": "parallel"}),
     "reload": (scenario_reload, {}),
+    "scene-garden": (scenario_scene_garden, {"scene": "garden"}),
+    "scene-cradle": (scenario_scene_cradle, {"scene": "cradle"}),
+    "scene-tree": (scenario_scene_tree, {"scene": "tree"}),
     "perf": (scenario_perf, {}),
 }
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0] - 2026-12-16
+
+Tested with Pi 1.10.0.
+
+- Working scenes: `/lull scene garden`, `cradle` or `tree` replaces Pi's working row
+  with a small animation for the whole agent run, and each one reacts to tools as
+  they finish. The garden sets a green or red stone per tool, the cradle shows the
+  elapsed time and a tally of tools, and the tree grows a leaf per tool. Off by
+  default; `/lull scene stock` or `/lull off` brings Pi's row back.
+- The scene choice is saved in a new `lull-scene` file under Pi's agent directory.
+- Scenes use Pi's public `setWidget()` and `setWorkingVisible()`; no new patching.
+
 ## [0.1.0] - 2026-12-15
 
 First release, tested with Pi 1.10.0. Started from Kun Chen's Pi Calm, which no

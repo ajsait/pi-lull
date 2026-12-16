@@ -1,6 +1,6 @@
 {
   "name": "pi-lull",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A calm, presentation-only view for the Pi coding agent: compact tool status lines, folded runs, readable failures, hidden thinking.",
   "keywords": ["pi-package", "pi", "pi-extension", "coding-agent", "tui"],
   "license": "MIT",

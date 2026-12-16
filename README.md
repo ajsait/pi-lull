@@ -49,12 +49,39 @@ and the model's reasoning.
   `Running git · 3s`, `pytest failed · exit 1`. Never its arguments.
 - **`/lull off`** restores Pi's stock view instantly.
 
+**Working scenes** (optional, off by default)
+- **`/lull scene garden`**: a rake drags across the sand and every finished tool
+  sets a stone, green for a success and red for a failure, so the line ends up as a
+  picture of the run.
+  ```text
+                     \
+  ≈≈≈≈≈≈≈≈≈(●)≈≈≈≈≈≈≈(●)~~~~( ● )~ · · · ·             Working · 12s
+  ```
+- **`/lull scene cradle`**: a Newton's cradle swings beside the elapsed time and a
+  tally of tools; the balls flash green or red as tools finish.
+  ```text
+   ╶─┬┬┬┬┬─╴
+    ╱ ││││     Working · 12s
+   ●  ●●●●     4 done · 1 failed
+  ```
+- **`/lull scene tree`**: a seed sprouts and branches out, then every finished tool
+  adds a leaf (every fifth a blossom) and failures drop withered leaves. Leaves drift
+  off in the wind between tools.
+  ```text
+     ♣♣♣♣\|/♣♣♣♣                          Working · 12s
+    ✿♣♣✿\_|_/♣✿♣♣
+  ________|_____,_______________♧___♧____________
+  ```
+- A scene replaces Pi's working row for the whole run and disappears when the run
+  ends. **`/lull scene stock`** brings Pi's row back; so does `/lull off`.
+
 **Safe by design**
 - **Presentation only.** Tools run normally, the model sees every result, and
   session files, token usage, permissions, compaction and `/export` / `/share` are
   untouched. A test checks that the stored session is identical with Lull on and off.
 - **Nothing important hidden.** Your messages, assistant replies, steering
-  messages, approval dialogs, Pi's working indicator and the footer stay as they are.
+  messages, approval dialogs and the footer stay as they are, and so does Pi's
+  working row unless you pick a scene.
 - **Fast.** About 1.5 ms per frame on a 1,000-call session, versus about 2 ms for
   stock Pi.
 - **Reload-safe.** `/reload` and updates never stack patches.
@@ -80,7 +107,7 @@ off, and your choice is remembered.
 
 ```sh
 # Pin a release instead of following main
-pi install git:github.com/ajsait/pi-lull@v0.1.0
+pi install git:github.com/ajsait/pi-lull@v0.2.0
 
 # Try it for one session without installing
 pi -e git:github.com/ajsait/pi-lull
@@ -93,7 +120,7 @@ git clone https://github.com/ajsait/pi-lull.git
 pi install ./pi-lull
 ```
 
-**Update:** `pi update --extensions`, then `/reload`. A pinned `@v0.1.0` install
+**Update:** `pi update --extensions`, then `/reload`. A pinned `@v0.2.0` install
 stays on that release; install a newer tag to move.
 
 **Uninstall:** `pi remove git:github.com/ajsait/pi-lull`, then restart Pi. Your
@@ -110,6 +137,8 @@ of Pi, and running two of them at once gives unpredictable results.
 | `/lull on` · `/lull off` | Turn it on or off explicitly. |
 | `/lull thinking` | Toggle showing thinking while tool calls stay compact. |
 | `/lull commands` | Toggle Bash program names (`Running git`). |
+| `/lull scene garden` · `cradle` · `tree` | Show a working scene instead of Pi's working row. |
+| `/lull scene stock` | Pi's own working row again (the default). |
 | Click `✓ N tools completed` | Unfold into status lines. |
 | Click the `▾` header | Fold back. |
 | Click a status line | Full view of that tool call; click again to collapse. |
@@ -120,7 +149,8 @@ mode the terminal owns the mouse, so use Ctrl+O or `/lull off`.
 
 Settings are stored as files under Pi's agent directory (`~/.pi/agent` by default,
 or `PI_CODING_AGENT_DIR`): `lull`, `lull-thinking` and `lull-commands`, each
-containing `on` or `off`.
+containing `on` or `off`, and `lull-scene`, containing `garden`, `cradle`, `tree`
+or `stock`.
 
 ## Compatibility
 
@@ -140,6 +170,8 @@ After upgrading Pi, run the [test kit](#development) to check.
   thinking blocks from the copy it draws; the stored message is never changed.
 - `lib/patch.ts` stores Pi's original methods once per process and wraps those on
   every load.
+- `lib/working-row.ts` shows the working scenes (`lib/scenes/`) through Pi's public
+  `setWidget()` and `setWorkingVisible()`; nothing is patched for them.
 
 Pi still builds every row normally, so `/lull off` restores the stock view
 instantly.
@@ -156,7 +188,7 @@ LULL_TEST_EXTENSIONS=~/.pi/agent/extensions tests/run.sh   # also load your exte
 The kit drives the real `pi` on your `PATH` in a pseudo-terminal with a scripted
 local model (no network or credentials) and asserts on the rendered screen.
 Scenarios: `live`, `expand`, `commands`, `edge`, `resume`, `presentation-only`,
-`parallel`, `reload` and `perf`. The first run installs `pyte` into
+`parallel`, `reload`, `scene-garden`, `scene-cradle`, `scene-tree` and `perf`. The first run installs `pyte` into
 `~/.cache/pi-lull-tests/`.
 
 Contributions go through pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md) for
@@ -167,7 +199,7 @@ the workflow and release checklist.
 pi-lull started from [Pi Calm](https://github.com/kunchenguid/dotfiles/tree/main/home/.pi/agent/extensions/calm)
 by Kun Chen, itself adapted from the Firstmate project, and keeps its MIT license.
 The compact status lines, folding, click handling, reload-safe patching and test
-kit are new.
+kit are new. The working scenes follow the widget pattern of Pi Calm's sailing boat.
 
 ## License
 
